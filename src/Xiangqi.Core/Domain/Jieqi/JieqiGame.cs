@@ -40,7 +40,7 @@ public readonly record struct JieqiMoveResult(
 public sealed class JieqiGame
 {
     public const string ShuffleAlgorithm = "splitmix64-fy-v1";
-    private Dictionary<BoardPosition, JieqiPiece> _pieces;
+    private readonly Dictionary<BoardPosition, JieqiPiece> _pieces;
     private readonly PieceRuleRegistry _standard = PieceRuleRegistry.CreateStandard();
     private PieceSide _sideToMove = PieceSide.Red;
     private bool _isInCheck;
@@ -86,12 +86,13 @@ public sealed class JieqiGame
     public IReadOnlyList<BoardPosition> GetLegalDestinations(BoardPosition from)
     {
         if (_isFinished || !_pieces.TryGetValue(from, out var piece) || piece.Side != _sideToMove) return [];
+        var board = ProjectBoard(_pieces);
         var result = new List<BoardPosition>();
         for (var rank = 0; rank < BoardState.RankCount; rank++)
         for (var file = 0; file < BoardState.FileCount; file++)
         {
             var to = new BoardPosition(file, rank);
-            if (ValidateMove(_pieces, _sideToMove, new ChessMove(from, to)) == MoveRejection.None) result.Add(to);
+            if (ValidateMove(board, new ChessMove(from, to)) == MoveRejection.None) result.Add(to);
         }
         return result;
     }
@@ -99,7 +100,7 @@ public sealed class JieqiGame
     public JieqiMoveResult TryMove(ChessMove move)
     {
         if (_isFinished) return Reject(MoveRejection.GameAlreadyFinished);
-        var rejection = ValidateMove(_pieces, _sideToMove, move);
+        var rejection = ValidateMove(ProjectBoard(_pieces), move);
         if (rejection != MoveRejection.None) return Reject(rejection);
         var moved = _pieces[move.From];
         _pieces.TryGetValue(move.To, out var captured);
@@ -113,8 +114,9 @@ public sealed class JieqiGame
         else
         {
             _sideToMove = _sideToMove.Opponent();
-            _isInCheck = IsInCheck(_pieces, _sideToMove);
-            if (!HasAnyLegalMove(_pieces, _sideToMove))
+            var board = ProjectBoard(_pieces);
+            _isInCheck = IsInCheck(_pieces, board, _sideToMove);
+            if (!HasAnyLegalMove(board))
             {
                 _isFinished = true; _winner = _sideToMove.Opponent();
                 _endReason = _isInCheck ? GameEndReason.Checkmate : GameEndReason.Stalemate;
@@ -138,23 +140,22 @@ public sealed class JieqiGame
         return true;
     }
 
-    private MoveRejection ValidateMove(Dictionary<BoardPosition, JieqiPiece> state, PieceSide side, ChessMove move)
+    private MoveRejection ValidateMove(IReadOnlyBoard board, ChessMove move)
     {
         if (!move.From.IsInside || !move.To.IsInside) return MoveRejection.OutsideBoard;
-        if (!state.TryGetValue(move.From, out var piece)) return MoveRejection.NoPieceAtSource;
-        if (piece.Side != side) return MoveRejection.NotPlayersTurn;
-        if (state.TryGetValue(move.To, out var target) && target.Side == side) return MoveRejection.OccupiedByFriendlyPiece;
-        if (!CanMove(state, piece, move.From, move.To)) return MoveRejection.PieceRuleViolation;
-        var simulated = new Dictionary<BoardPosition, JieqiPiece>(state);
+        if (!_pieces.TryGetValue(move.From, out var piece)) return MoveRejection.NoPieceAtSource;
+        if (piece.Side != _sideToMove) return MoveRejection.NotPlayersTurn;
+        if (_pieces.TryGetValue(move.To, out var target) && target.Side == _sideToMove) return MoveRejection.OccupiedByFriendlyPiece;
+        if (!CanMove(board, piece, move.From, move.To)) return MoveRejection.PieceRuleViolation;
+        var simulated = new Dictionary<BoardPosition, JieqiPiece>(_pieces);
         simulated.Remove(move.From);
         simulated[move.To] = piece with { IsRevealed = true };
-        return IsInCheck(simulated, side) ? MoveRejection.WouldLeaveGeneralInCheck : MoveRejection.None;
+        return IsInCheck(simulated, ProjectBoard(simulated), _sideToMove) ? MoveRejection.WouldLeaveGeneralInCheck : MoveRejection.None;
     }
 
-    private bool CanMove(Dictionary<BoardPosition, JieqiPiece> state, JieqiPiece piece, BoardPosition from, BoardPosition to)
+    private bool CanMove(IReadOnlyBoard board, JieqiPiece piece, BoardPosition from, BoardPosition to)
     {
         var kind = piece.IsRevealed ? piece.ActualKind : piece.CoverKind;
-        var board = ProjectBoard(state);
         var projected = new ChessPiece(piece.PieceInstanceId, piece.Side, kind);
         if (piece.IsRevealed && kind == BuiltInPieceKinds.Advisor)
             return Math.Abs(to.File - from.File) == 1 && Math.Abs(to.Rank - from.Rank) == 1;
@@ -166,19 +167,24 @@ public sealed class JieqiGame
         return _standard.Get(kind).CanMove(board, projected, from, to);
     }
 
-    private bool IsInCheck(Dictionary<BoardPosition, JieqiPiece> state, PieceSide side)
+    private bool IsInCheck(Dictionary<BoardPosition, JieqiPiece> state, IReadOnlyBoard board, PieceSide side)
     {
         var general = state.FirstOrDefault(x => x.Value.Side == side && x.Value.ActualKind == BuiltInPieceKinds.General);
         if (general.Value.ActualKind != BuiltInPieceKinds.General) return true;
-        return state.Any(enemy => enemy.Value.Side != side && CanMove(state, enemy.Value, enemy.Key, general.Key));
+        foreach (var (from, enemy) in state)
+            if (enemy.Side != side && CanMove(board, enemy, from, general.Key)) return true;
+        return false;
     }
 
-    private bool HasAnyLegalMove(Dictionary<BoardPosition, JieqiPiece> state, PieceSide side)
+    private bool HasAnyLegalMove(IReadOnlyBoard board)
     {
-        foreach (var source in state.Where(x => x.Value.Side == side).Select(x => x.Key).ToArray())
-        for (var rank = 0; rank < BoardState.RankCount; rank++)
-        for (var file = 0; file < BoardState.FileCount; file++)
-            if (ValidateMove(state, side, new ChessMove(source, new BoardPosition(file, rank))) == MoveRejection.None) return true;
+        foreach (var (source, piece) in _pieces)
+        {
+            if (piece.Side != _sideToMove) continue;
+            for (var rank = 0; rank < BoardState.RankCount; rank++)
+            for (var file = 0; file < BoardState.FileCount; file++)
+                if (ValidateMove(board, new ChessMove(source, new BoardPosition(file, rank))) == MoveRejection.None) return true;
+        }
         return false;
     }
 

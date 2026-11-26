@@ -11,6 +11,8 @@
 
 领域入口是 `JieqiGame.Create(ulong seed)`。`JieqiPiece` 同时保存 ActualKind、CoverKind 与 IsRevealed；这些均属权威状态。`JieqiSnapshot.ToPublicPosition()` 将所有暗子投影为 `BuiltInPieceKinds.Covered`，正常 UI 及当前网络协议只能消费该投影。`HiddenIdentityHints()` 只允许赛后复盘使用，不能进入直播、日志提示或远端消息。
 
+一次合法落点查询在同一局面上复用供棋规读取的棋盘。通过棋子走法检查后，候选着法在独立局面中模拟翻明，再用该局面检查自将。棋规投影只在当前调用内使用。
+
 ## 随机与棋谱
 
 洗牌固定为 `splitmix64-fy-v1`：SplitMix64 产生 64 位序列，Fisher–Yates 对每方十五枚棋种独立洗牌。算法名称和 64 位十六进制 Seed 与 ICCS 着法一起写入 PGN 扩展：`Variant=Jieqi`、`Format=ICCS`、`Shuffle=splitmix64-fy-v1`。选择 PGN/ICCS 是为了和经典记录容器、元数据及外部坐标工具兼容；Seed/Shuffle 是揭棋专有扩展，不宣称普通象棋软件能重建暗子。

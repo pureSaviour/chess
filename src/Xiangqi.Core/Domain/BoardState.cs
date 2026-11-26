@@ -60,5 +60,7 @@ public sealed class BoardState : IReadOnlyBoard
         return captured;
     }
 
-    internal BoardState Clone() => new(GetPieces());
+    private BoardState(BoardState source) => _pieces = new(source._pieces);
+
+    internal BoardState Clone() => new(this);
 }
