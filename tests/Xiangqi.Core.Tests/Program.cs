@@ -1,9 +1,10 @@
+using static TestAssert;
 using Xiangqi.Core.Domain;
 using Xiangqi.Core.Domain.Rules;
 using Xiangqi.Core.Application;
 
-var tests = new (string Name, Action Run)[]
-{
+(string Name, Action Run)[] tests =
+[
     ("标准开局包含 32 枚棋子且红方先行", StandardOpening),
     ("兵只能前进且过河后可以横走", SoldierMovement),
     ("马腿受阻时不能移动", HorseLeg),
@@ -40,17 +41,16 @@ var tests = new (string Name, Action Run)[]
     ("复盘分析串行缓存并将评分归一到红方", ReplayAnalysis),
     ("AI 着法经 GameSession 校验且可整回合悔棋", AiCoordinator),
     ("象棋低难度只从合法且分差受限的候选中选着", AiDifficultyCandidate),
-    ("象棋入门档使用规则合法着而不调用强引擎", AiBeginnerUsesLegalBaseline)
-};
-
-tests = tests.Concat(ThreeKingdomsTests.All).ToArray();
-tests = tests.Concat(ThreeKingdomsRuleTests.All).ToArray();
-tests = tests.Concat(ThreeExtensionTests.All).ToArray();
-tests = tests.Concat(JieqiTests.All).ToArray();
-tests = tests.Concat(JunqiTests.All).ToArray();
-tests = tests.Concat(GomokuTests.All).ToArray();
-tests = tests.Concat(GoTests.All).ToArray();
-tests = tests.Concat(GameModuleCatalogTests.All).ToArray();
+    ("象棋入门档使用规则合法着而不调用强引擎", AiBeginnerUsesLegalBaseline),
+    ..ThreeKingdomsTests.All,
+    ..ThreeKingdomsRuleTests.All,
+    ..ThreeExtensionTests.All,
+    ..JieqiTests.All,
+    ..JunqiTests.All,
+    ..GomokuTests.All,
+    ..GoTests.All,
+    ..GameModuleCatalogTests.All
+];
 var failures = 0;
 foreach (var test in tests)
 {
@@ -656,30 +656,10 @@ static ChessPiece Piece(int id, PieceSide side, PieceKind kind) => new(id, side,
 static PlacedPiece At(int id, PieceSide side, PieceKind kind, int file, int rank) =>
     new(new BoardPosition(file, rank), Piece(id, side, kind));
 
-static void True(bool value)
-{
-    if (!value) throw new InvalidOperationException("Expected true, received false.");
-}
-
-static void False(bool value) => True(!value);
-
-static void Equal<T>(T expected, T actual)
-{
-    if (!EqualityComparer<T>.Default.Equals(expected, actual))
-        throw new InvalidOperationException($"Expected '{expected}', received '{actual}'.");
-}
-
 static void Contains<T>(IEnumerable<T> values, T expected)
 {
     if (!values.Contains(expected))
         throw new InvalidOperationException($"Collection did not contain '{expected}'.");
-}
-
-static void Throws<T>(Action action) where T : Exception
-{
-    try { action(); }
-    catch (T) { return; }
-    throw new InvalidOperationException($"Expected {typeof(T).Name}.");
 }
 
 sealed class FakeTransport : IMatchTransport

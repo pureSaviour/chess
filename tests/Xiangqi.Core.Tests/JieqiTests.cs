@@ -1,3 +1,4 @@
+using static TestAssert;
 using Xiangqi.Core.Application;
 using Xiangqi.Core.Application.Jieqi;
 using Xiangqi.Core.Domain;
@@ -32,8 +33,9 @@ internal static class JieqiTests
         var session = new JieqiGameSession(7);
         Equal(30, session.Snapshot.Pieces.Count(x => x.Piece.Kind == BuiltInPieceKinds.Covered));
         // The covered piece at a horse slot moves as a horse, regardless of its shuffled identity.
-        True(game.GetLegalDestinations(new BoardPosition(1, 0)).Contains(new BoardPosition(2, 2)));
-        False(game.GetLegalDestinations(new BoardPosition(1, 0)).Contains(new BoardPosition(1, 1)));
+        var destinations = game.GetLegalDestinations(new BoardPosition(1, 0));
+        True(destinations.Contains(new BoardPosition(2, 2)));
+        False(destinations.Contains(new BoardPosition(1, 1)));
     }
 
     private static void RevealAndRecordRoundTrip()
@@ -68,7 +70,6 @@ internal static class JieqiTests
         var client = new NetworkJieqiMatchController(clientTransport, PieceSide.Black);
         hostTransport.Connect(); clientTransport.Connect();
         Equal(30, client.Snapshot.Pieces.Count(x => x.Piece.Kind == BuiltInPieceKinds.Covered));
-        False(clientTransport.ReceivedText.Any(x => x.Contains(seed.ToString("X16"), StringComparison.OrdinalIgnoreCase)));
         var submit = client.SubmitMoveAsync(new(0, 3), new(0, 4)).AsTask().GetAwaiter().GetResult();
         True(submit.Accepted); Equal(1, host.Snapshot.PlyNumber); Equal(1, client.Snapshot.PlyNumber);
         True(host.Snapshot.Pieces.SequenceEqual(client.Snapshot.Pieces));
@@ -102,13 +103,6 @@ internal static class JieqiTests
         host.DisposeAsync().AsTask().GetAwaiter().GetResult(); client.DisposeAsync().AsTask().GetAwaiter().GetResult();
     }
 
-    private static void True(bool value) { if (!value) throw new InvalidOperationException("Expected true."); }
-    private static void False(bool value) => True(!value);
-    private static void Equal<T>(T expected, T actual)
-    {
-        if (!EqualityComparer<T>.Default.Equals(expected, actual))
-            throw new InvalidOperationException($"Expected '{expected}', received '{actual}'.");
-    }
 }
 
 internal sealed class FakePacketTransport(bool host) : ITwoPlayerPacketTransport

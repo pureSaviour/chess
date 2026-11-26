@@ -1,3 +1,4 @@
+using static TestAssert;
 using Xiangqi.Core.Application;
 using Xiangqi.Core.Application.Gomoku;
 using Xiangqi.Core.Domain.Gomoku;
@@ -205,8 +206,4 @@ internal static class GomokuTests
         public ValueTask DisposeAsync() { DisposeCount++; IsReady = false; return ValueTask.CompletedTask; }
     }
     private static void Success(GomokuMoveResult result) { if (!result.IsSuccess) throw new InvalidOperationException(result.Rejection.ToString()); }
-    private static void True(bool value, string? message = null) { if (!value) throw new InvalidOperationException(message ?? "Expected true."); }
-    private static void False(bool value) { if (value) throw new InvalidOperationException("Expected false."); }
-    private static void Equal<T>(T expected, T actual) { if (!EqualityComparer<T>.Default.Equals(expected, actual)) throw new InvalidOperationException($"Expected {expected}, got {actual}."); }
-    private static void Throws<T>(Action action) where T : Exception { try { action(); } catch (T) { return; } throw new InvalidOperationException($"Expected {typeof(T).Name}."); }
 }

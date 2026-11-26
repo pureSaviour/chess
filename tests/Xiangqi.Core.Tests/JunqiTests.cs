@@ -1,3 +1,4 @@
+using static TestAssert;
 using Xiangqi.Core.Domain.Junqi;
 using Xiangqi.Core.Application.Junqi;
 
@@ -139,18 +140,5 @@ internal static class JunqiTests
             new(first.Cell, new JunqiPiece(1, first.Side, first.Kind)),
             new(second.Cell, new JunqiPiece(2, second.Side, second.Kind))
         ], mandatoryAttackPly: mandatory);
-    }
-
-    private static void True(bool value) { if (!value) throw new InvalidOperationException("Expected true."); }
-    private static void False(bool value) => True(!value);
-    private static void Equal<T>(T expected, T actual)
-    {
-        if (!EqualityComparer<T>.Default.Equals(expected, actual))
-            throw new InvalidOperationException($"Expected '{expected}', received '{actual}'.");
-    }
-    private static void Throws<T>(Action action) where T : Exception
-    {
-        try { action(); } catch (T) { return; }
-        throw new InvalidOperationException($"Expected {typeof(T).Name}.");
     }
 }

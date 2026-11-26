@@ -1,3 +1,4 @@
+using static TestAssert;
 using Xiangqi.GameHost;
 using System.IO.Compression;
 using System.Net;
@@ -526,19 +527,6 @@ internal static class GameModuleCatalogTests
         if (!string.Equals(Path.GetDirectoryName(full), expectedParent, StringComparison.OrdinalIgnoreCase))
             throw new InvalidOperationException("Refusing to delete an unexpected test directory.");
         if (Directory.Exists(full)) Directory.Delete(full, true);
-    }
-
-    private static void Equal<T>(T expected, T actual)
-    {
-        if (!EqualityComparer<T>.Default.Equals(expected, actual))
-            throw new InvalidOperationException($"Expected {expected}, got {actual}.");
-    }
-
-    private static void Throws<T>(Action action) where T : Exception
-    {
-        try { action(); }
-        catch (T) { return; }
-        throw new InvalidOperationException($"Expected {typeof(T).Name}.");
     }
 
     private sealed record FakeModule(GameModuleManifest Manifest,
