@@ -142,6 +142,8 @@ dotnet build .\Xiangqi.csproj -p:GodotTargetPlatform=android
 dotnet build .\Xiangqi.csproj -p:GodotTargetPlatform=windows
 ```
 
+`tests/` 中的控制台套件由 .NET 运行，`.gdignore` 让 Godot 跳过该目录的导入和导出。两个平台的导出预设均排除设计文档、根目录的 `global.json` 和先前的 Windows 导出数据目录。
+
 Android 与 Windows 目标共享部分输出，应串行构建；运行桌面 Godot 前最后构建 Windows。Godot smoke 的参数、环境变量和断言随对应功能维护在玩法/基础设施文档与测试代码中，其中常用入口包括：
 
 | 参数 | 范围 |
